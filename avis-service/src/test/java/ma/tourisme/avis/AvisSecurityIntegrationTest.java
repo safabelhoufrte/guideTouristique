@@ -49,6 +49,8 @@ class AvisSecurityIntegrationTest {
               java.nio.file.Path.of("../db/init.sql").toAbsolutePath()
           ),
           "/docker-entrypoint-initdb.d/init.sql"
+      
+      
       );
 
   static {
@@ -152,11 +154,16 @@ class AvisSecurityIntegrationTest {
     return "{\"reservationId\":25,\"noteGuide\":5,\"noteCircuit\":4,\"commentaire\":\"Très belle visite\"}";
   }
 
+  String updateRequest() {
+    return "{\"noteGuide\":4,\"noteCircuit\":5,\"commentaire\":\"Avis modifié\"}";
+  }
+
   // 1. Sans token : 401
   @Test
   @DisplayName("1. Sans token : 401 sur les endpoints protégés")
   void testSansTokenRenvoie401() throws Exception {
     expect("POST", "/api/avis", request(), null, 401);
+    expect("PUT", "/api/avis/1", updateRequest(), null, 401);
     expect("GET", "/api/avis/me", null, null, 401);
     expect("GET", "/api/avis/eligibilite", null, null, 401);
     expect("GET", "/api/avis/admin", null, null, 401);
@@ -166,16 +173,21 @@ class AvisSecurityIntegrationTest {
 
   // 2. Mauvais rôle : 403
   @Test
-  @DisplayName("2. Mauvais rôle : 403 (GUIDE pour créer/me, USER pour admin/publication/suppression)")
+  @DisplayName("2. Mauvais rôle : 403 (GUIDE/ADMIN pour créer/modifier/me, USER pour admin/publication/suppression)")
   void testMauvaisRoleRenvoie403() throws Exception {
-    // Rôle GUIDE n'a pas accès à POST /api/avis (réservé à USER)
+    // Rôle GUIDE n'a pas accès à POST /api/avis ni PUT /api/avis/{id} (réservé à USER)
     expect("POST", "/api/avis", request(), "guide", 403);
+    expect("PUT", "/api/avis/1", updateRequest(), "guide", 403);
+
+    // Même un ADMIN ne peut pas modifier un avis via PUT (réservé à USER)
+    expect("PUT", "/api/avis/1", updateRequest(), "admin", 403);
 
     // Rôle GUIDE n'a pas accès à GET /api/avis/me (réservé à USER)
     expect("GET", "/api/avis/me", null, "guide", 403);
 
     // Jeton sans rôle : 403
     expect("POST", "/api/avis", request(), "norole", 403);
+    expect("PUT", "/api/avis/1", updateRequest(), "norole", 403);
 
     // Rôle USER n'a pas accès aux actions ADMIN
     expect("GET", "/api/avis/admin", null, "user", 403);
@@ -458,5 +470,95 @@ class AvisSecurityIntegrationTest {
     when(reservations.requireEligible(eq(25L), any()))
         .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "Email manquant dans le token."));
     expect("POST", "/api/avis", request(), "user", 403);
+  }
+
+  // 15. Modification par l'auteur (200), champs non modifiables préservés.
+  // Les tests désactivent fail-on-unknown-properties (voir plus haut) ; en production,
+  // un champ non modifiable envoyé dans le corps renvoie 400.
+  @Test
+  @DisplayName("15. PUT /api/avis/{id} par l'auteur -> 200 et champs immutables préservés")
+  void testModifierAvisParAuteurReussitEtPreserveChampsImmutables() throws Exception {
+    var created = expect("POST", "/api/avis", request(), "user", 201);
+    long id = created.path("id").asLong();
+    String dateCreationInitiale = created.path("dateCreation").asText();
+
+    // Même si un admin a masqué l'avis, le statut publie et la dateCreation restent inchangés
+    expect("PATCH", "/api/avis/" + id + "/publication", "{\"publie\":false}", "admin", 200);
+
+    String payload = "{"
+        + "\"reservationId\":999,"
+        + "\"circuitId\":888,"
+        + "\"guideId\":777,"
+        + "\"auteur\":\"Hacker\","
+        + "\"publie\":true,"
+        + "\"noteGuide\":3,"
+        + "\"noteCircuit\":5,"
+        + "\"commentaire\":\"  Visite très enrichissante  \""
+        + "}";
+
+    var updated = expect("PUT", "/api/avis/" + id, payload, "user", 200);
+    assertEquals(id, updated.path("id").asLong());
+    assertEquals(3, updated.path("noteGuide").asInt());
+    assertEquals(5, updated.path("noteCircuit").asInt());
+    assertEquals("Visite très enrichissante", updated.path("commentaire").asText());
+    assertEquals(25L, updated.path("reservationId").asLong());
+    assertEquals(10L, updated.path("circuitId").asLong());
+    assertEquals(7L, updated.path("guideId").asLong());
+    assertEquals("Test Tourist", updated.path("auteur").asText());
+    assertEquals(dateCreationInitiale, updated.path("dateCreation").asText());
+    assertFalse(updated.path("publie").asBoolean());
+  }
+
+  // 16. Modification par un autre utilisateur (403) et avis inexistant (404)
+  @Test
+  @DisplayName("16. PUT /api/avis/{id} -> 403 pour un autre utilisateur, 404 si inexistant")
+  void testModifierAvisAutreUtilisateur403EtInexistant404() throws Exception {
+    var created = expect("POST", "/api/avis", request(), "user", 201);
+    long id = created.path("id").asLong();
+
+    var forbidden = expect("PUT", "/api/avis/" + id, updateRequest(), "other", 403);
+    assertTrue(forbidden.has("timestamp"));
+    assertEquals(403, forbidden.path("status").asInt());
+    assertEquals("Forbidden", forbidden.path("error").asText());
+    assertEquals("Cet avis ne vous appartient pas.", forbidden.path("message").asText());
+    assertEquals("/api/avis/" + id, forbidden.path("path").asText());
+
+    // L'avis original n'a pas changé
+    var original = expect("GET", "/api/avis/" + id, null, null, 200);
+    assertEquals("Très belle visite", original.path("commentaire").asText());
+    assertEquals(5, original.path("noteGuide").asInt());
+
+    var notFound = expect("PUT", "/api/avis/99999", updateRequest(), "user", 404);
+    assertTrue(notFound.has("timestamp"));
+    assertEquals(404, notFound.path("status").asInt());
+    assertEquals("Not Found", notFound.path("error").asText());
+    assertEquals("Avis introuvable.", notFound.path("message").asText());
+    assertEquals("/api/avis/99999", notFound.path("path").asText());
+  }
+
+  // 17. Validation PUT /api/avis/{id} -> 400 sur notes/commentaire invalides
+  @Test
+  @DisplayName("17. PUT /api/avis/{id} -> 400 sur notes hors 1-5 ou commentaire invalide")
+  void testValidationModificationInvalide400() throws Exception {
+    var created = expect("POST", "/api/avis", request(), "user", 201);
+    long id = created.path("id").asLong();
+
+    var errGuideMin = expect("PUT", "/api/avis/" + id, updateRequest().replace("\"noteGuide\":4", "\"noteGuide\":0"), "user", 400);
+    assertTrue(errGuideMin.has("timestamp"));
+    assertEquals(400, errGuideMin.path("status").asInt());
+    assertEquals("Bad Request", errGuideMin.path("error").asText());
+    assertFalse(errGuideMin.path("message").asText().isBlank());
+    assertEquals("/api/avis/" + id, errGuideMin.path("path").asText());
+
+    expect("PUT", "/api/avis/" + id, updateRequest().replace("\"noteGuide\":4", "\"noteGuide\":6"), "user", 400);
+    expect("PUT", "/api/avis/" + id, updateRequest().replace("\"noteCircuit\":5", "\"noteCircuit\":0"), "user", 400);
+    expect("PUT", "/api/avis/" + id, updateRequest().replace("\"noteCircuit\":5", "\"noteCircuit\":6"), "user", 400);
+    expect("PUT", "/api/avis/" + id, updateRequest().replace("\"Avis modifié\"", "\"\""), "user", 400);
+    expect("PUT", "/api/avis/" + id, updateRequest().replace("\"Avis modifié\"", "\"   \""), "user", 400);
+    expect("PUT", "/api/avis/" + id, updateRequest().replace("\"Avis modifié\"", "\"" + "a".repeat(2001) + "\""), "user", 400);
+
+    // L'avis original reste intact
+    var original = expect("GET", "/api/avis/" + id, null, null, 200);
+    assertEquals("Très belle visite", original.path("commentaire").asText());
   }
 }

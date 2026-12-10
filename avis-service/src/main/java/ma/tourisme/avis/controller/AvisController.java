@@ -6,6 +6,7 @@ import java.util.List;
 import ma.tourisme.avis.dto.AvisRequest;
 import ma.tourisme.avis.dto.AvisResponse;
 import ma.tourisme.avis.dto.MoyenneResponse;
+import ma.tourisme.avis.dto.UpdateAvisRequest;
 import ma.tourisme.avis.dto.UserEligibilityResponse;
 import ma.tourisme.avis.service.AvisService;
 import org.springframework.http.HttpStatus;
@@ -78,6 +79,14 @@ public class AvisController {
   @ResponseStatus(HttpStatus.CREATED)
   public AvisResponse create(@Valid @RequestBody AvisRequest request, @AuthenticationPrincipal Jwt jwt) {
     return service.create(request, jwt);
+  }
+
+  @PutMapping("/{id}")
+  public AvisResponse update(
+      @PathVariable long id,
+      @Valid @RequestBody UpdateAvisRequest request,
+      @AuthenticationPrincipal Jwt jwt) {
+    return service.update(id, request, jwt);
   }
 
   public record Publication(@NotNull(message = "Le statut de publication est obligatoire") Boolean publie) {}

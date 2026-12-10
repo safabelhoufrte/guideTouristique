@@ -8,6 +8,7 @@ import ma.tourisme.avis.dto.AvisRequest;
 import ma.tourisme.avis.dto.AvisResponse;
 import ma.tourisme.avis.dto.EligibleReservationDto;
 import ma.tourisme.avis.dto.MoyenneResponse;
+import ma.tourisme.avis.dto.UpdateAvisRequest;
 import ma.tourisme.avis.dto.UserEligibilityResponse;
 import ma.tourisme.avis.repository.AvisRepository;
 import org.springframework.dao.DuplicateKeyException;
@@ -94,6 +95,15 @@ public class AvisService {
   public AvisResponse publication(long id, boolean publie) {
     return repo.publication(id, publie)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Avis introuvable"));
+  }
+
+  public AvisResponse update(long id, UpdateAvisRequest r, Jwt jwt) {
+    return repo.update(id, jwt.getSubject(), r).orElseThrow(() -> {
+      if (!repo.existsById(id)) {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Avis introuvable.");
+      }
+      return new ResponseStatusException(HttpStatus.FORBIDDEN, "Cet avis ne vous appartient pas.");
+    });
   }
 
   public void delete(long id) {

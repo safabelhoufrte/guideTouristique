@@ -27,6 +27,12 @@ export interface CreateAvisDto {
   commentaire: string;
 }
 
+export interface UpdateAvisDto {
+  noteGuide: number;
+  noteCircuit: number;
+  commentaire: string;
+}
+
 export interface Eligibility {
   reservationId: number;
   circuitId: number;
@@ -52,7 +58,7 @@ export function extractAvisError(error: unknown): string {
       return 'Votre session a expiré. Reconnectez-vous.';
     }
     if (error.status === 403) {
-      return 'Vous n’avez pas les permissions nécessaires.';
+      return error.error?.message || 'Vous n’avez pas les permissions nécessaires.';
     }
     if (error.status === 0) {
       return 'Le service est inaccessible. Vérifiez votre connexion réseau.';
