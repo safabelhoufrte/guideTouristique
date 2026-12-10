@@ -46,6 +46,8 @@ export interface GuideReservation {
   dateCreation: string;
   codePromo: string | null;
   reductionPct: number;
+  heureDepart?: string | null;
+  lieuDepart?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -89,10 +91,16 @@ export class GuideWorkspaceService {
   }
 
 
-  accepterReservation(id: number): Observable<GuideReservation> {
+  accepterReservation(
+    id: number,
+    details: {
+      heureDepart: string;
+      lieuDepart: string;
+    }
+  ): Observable<GuideReservation> {
     return this.http.patch<GuideReservation>(
       `/api/reservations/guide/${id}/accepter`,
-      {}
+      details
     );
   }
 

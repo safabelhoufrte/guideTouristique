@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import java.time.LocalTime;
 
 import ma.tourisme.reservation.client.CircuitClient;
 import ma.tourisme.reservation.client.GuideClient;
@@ -126,13 +127,31 @@ public class ReservationService {
     @Transactional
     public Reservation accepterPourGuide(
             Long reservationId,
-            String accessToken) {
+            String accessToken,
+            LocalTime heureDepart,
+            String lieuDepart) {
 
-        return deciderPourGuide(
+        if (heureDepart == null ||
+            lieuDepart == null ||
+            lieuDepart.isBlank() ||
+            lieuDepart.trim().length() > 255) {
+
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Heure et lieu de depart obligatoires"
+            );
+        }
+
+        Reservation reservation = deciderPourGuide(
             reservationId,
             accessToken,
             ACCEPTEE
         );
+
+        reservation.setHeureDepart(heureDepart);
+        reservation.setLieuDepart(lieuDepart.trim());
+
+        return repository.save(reservation);
     }
 
     @Transactional

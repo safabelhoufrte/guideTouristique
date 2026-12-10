@@ -600,33 +600,66 @@
                   class="reservation-actions"
                   *ngIf="r.statut === 'EN_ATTENTE'">
 
+                  <!-- Une seule action initiale : ouvrir le formulaire -->
                   <button
+                    *ngIf="reservationAConfirmer !== r.id"
                     type="button"
                     class="reservation-accept-btn"
-                    [disabled]="
-                      !reservationActionsReady ||
-                      reservationActionId !== null
-                    "
-                    (click)="traiterReservation(r, 'accepter')">
-
-                    {{
-                      reservationActionId === r.id
-                        ? 'Traitement...'
-                        : '✓ Accepter'
-                    }}
+                    [disabled]="!reservationActionsReady || reservationActionId !== null"
+                    (click)="ouvrirConfirmation(r.id)">
+                    Traiter la demande
                   </button>
 
-                  <button
-                    type="button"
-                    class="reservation-refuse-btn"
-                    [disabled]="
-                      !reservationActionsReady ||
-                      reservationActionId !== null
-                    "
-                    (click)="traiterReservation(r, 'refuser')">
+                  <!-- Le formulaire apparaît seulement après le premier clic -->
+                  <div
+                    *ngIf="reservationAConfirmer === r.id"
+                    class="confirmation-guide">
 
-                    ✕ Refuser
-                  </button>
+                    <h3>Confirmer le rendez-vous</h3>
+
+                    <p>
+                      Date de visite :
+                      <strong>{{ r.dateVisite | date:'dd/MM/yyyy' }}</strong>
+                    </p>
+
+                    <label [for]="'heureDepart-' + r.id">Heure de départ *</label>
+                    <input
+                      [id]="'heureDepart-' + r.id"
+                      type="time"
+                      [(ngModel)]="heureDepart"
+                      [ngModelOptions]="{standalone: true}"
+                      required
+                    />
+
+                    <label [for]="'lieuDepart-' + r.id">Lieu de rendez-vous *</label>
+                    <input
+                      [id]="'lieuDepart-' + r.id"
+                      type="text"
+                      [(ngModel)]="lieuDepart"
+                      [ngModelOptions]="{standalone: true}"
+                      maxlength="255"
+                      placeholder="Ex. : Entrée principale du Souk El Had"
+                      required
+                    />
+
+                    <div class="confirmation-actions">
+                      <button
+                        type="button"
+                        class="reservation-accept-btn"
+                        [disabled]="!reservationActionsReady || reservationActionId !== null || !heureDepart || !lieuDepart.trim()"
+                        (click)="confirmerReservation(r.id)">
+                        ✓ Confirmer la réservation
+                      </button>
+
+                      <button
+                        type="button"
+                        class="reservation-refuse-btn"
+                        [disabled]="!reservationActionsReady || reservationActionId !== null"
+                        (click)="traiterReservation(r)">
+                        ✕ Refuser la réservation
+                      </button>
+                    </div>
+                  </div>
 
                   <small
                     *ngIf="!reservationActionsReady"

@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import ma.tourisme.reservation.dto.ConfirmationGuideRequest;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -65,11 +66,14 @@ public class ReservationController {
     @PatchMapping("/guide/{id}/accepter")
     public Reservation accepterPourGuide(
             @PathVariable Long id,
-            @AuthenticationPrincipal Jwt jwt) {
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ConfirmationGuideRequest req) {
 
         return service.accepterPourGuide(
             id,
-            jwt.getTokenValue()
+            jwt.getTokenValue(),
+            req.heureDepart(),
+            req.lieuDepart()
         );
     }
 

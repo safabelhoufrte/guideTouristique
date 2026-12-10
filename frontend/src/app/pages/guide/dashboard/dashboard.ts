@@ -63,6 +63,45 @@ export class GuideDashboard implements OnInit {
   // ne sont pas vérifiés et sécurisés.
   reservationActionsReady = true;
 
+  reservationAConfirmer: number | null = null;
+  heureDepart = '09:00';
+  lieuDepart = '';
+
+  ouvrirConfirmation(id: number): void {
+    this.reservationAConfirmer = id;
+    this.heureDepart = '09:00';
+    this.lieuDepart = '';
+  }
+
+  confirmerReservation(id: number): void {
+    if (!this.heureDepart || !this.lieuDepart.trim()) {
+      this.reservationActionError =
+        'Veuillez renseigner l’heure et le lieu de départ.';
+      return;
+    }
+
+    this.reservationActionId = id;
+    this.reservationActionError = '';
+
+    this.workspace.accepterReservation(id, {
+      heureDepart: this.heureDepart,
+      lieuDepart: this.lieuDepart.trim()
+    }).subscribe({
+      next: () => {
+        this.reservationActionId = null;
+        this.reservationAConfirmer = null;
+        this.loadReservations();
+        this.cdr.markForCheck();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.reservationActionId = null;
+        this.reservationActionError =
+          `Impossible de confirmer la réservation (HTTP ${error.status}).`;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
   circuitsLoading = false;
   avisLoading = false;
   circuitsError = '';
@@ -389,56 +428,20 @@ export class GuideDashboard implements OnInit {
   }
 
 
-  traiterReservation(
-    reservation: GuideReservation,
-    action: 'accepter' | 'refuser'
-  ): void {
-
-    if (!this.reservationActionsReady) return;
-    if (this.reservationActionId !== null) return;
-    if (reservation.statut !== 'EN_ATTENTE') return;
-
-    const confirmation = window.confirm(
-      `Voulez-vous vraiment ${action} la réservation ` +
-      `n° ${reservation.id} de ${reservation.nom} ?`
-    );
-
-    if (!confirmation) return;
-
+  traiterReservation(reservation: GuideReservation): void {
     this.reservationActionId = reservation.id;
     this.reservationActionError = '';
 
-    const requete = action === 'accepter'
-      ? this.workspace.accepterReservation(reservation.id)
-      : this.workspace.refuserReservation(reservation.id);
-
-    requete.subscribe({
+    this.workspace.refuserReservation(reservation.id).subscribe({
       next: () => {
         this.reservationActionId = null;
-
-        // Recharger les données depuis le backend
         this.loadReservations();
-
         this.cdr.markForCheck();
       },
-
-      error: (error: HttpErrorResponse) => {
+      error: () => {
         this.reservationActionId = null;
-
-        if (error.status === 403) {
-          this.reservationActionError =
-            'Vous ne pouvez pas traiter cette réservation.';
-        } else if (error.status === 409) {
-          this.reservationActionError =
-            'Cette réservation a déjà été traitée.';
-          this.loadReservations();
-        } else {
-          this.reservationActionError =
-            `Action impossible (HTTP ${
-              error.status || 'réseau'
-            }).`;
-        }
-
+        this.reservationActionError =
+          'Impossible de refuser cette réservation.';
         this.cdr.markForCheck();
       }
     });

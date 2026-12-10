@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 
 @Entity
 @Table(name = "reservations")
@@ -45,6 +46,28 @@ public class Reservation {
 
     @Column(name = "reduction_pct", nullable = false)
     private Integer reductionPct = 0;
+
+    @Column(name = "heure_depart")
+    private LocalTime heureDepart;
+
+    @Column(name = "lieu_depart", length = 255)
+    private String lieuDepart;
+
+    public LocalTime getHeureDepart() {
+        return heureDepart;
+    }
+
+    public void setHeureDepart(LocalTime heureDepart) {
+        this.heureDepart = heureDepart;
+    }
+
+    public String getLieuDepart() {
+        return lieuDepart;
+    }
+
+    public void setLieuDepart(String lieuDepart) {
+        this.lieuDepart = lieuDepart;
+    }
 
     @PrePersist
     void avantInsertion() {

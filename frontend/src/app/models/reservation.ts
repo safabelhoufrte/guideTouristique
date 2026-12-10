@@ -31,6 +31,8 @@ export interface Reservation extends ReservationRequest {
   statut: StatutReservation;
   dateCreation: string;
   reductionPct?: number;
+  heureDepart?: string | null;
+  lieuDepart?: string | null;
 }
 export interface PromoResultat {
   valide: boolean;
