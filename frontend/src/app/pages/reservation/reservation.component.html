@@ -52,10 +52,19 @@
 
       <label>Guide touristique</label>
       <div class="field">
-        <span class="avatar"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span>
-        <select disabled>
-          <option>{{ guideNom }}</option>
-        </select>
+        <span class="avatar">
+          <svg class="ic" viewBox="0 0 24 24">
+            <circle cx="12" cy="8" r="4"/>
+            <path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>
+          </svg>
+        </span>
+
+        <input
+          type="text"
+          [value]="guideNom"
+          readonly
+          aria-label="Guide touristique"
+        />
       </div>
 
       <div class="row">
@@ -63,7 +72,12 @@
           <label>Date de la visite</label>
           <div class="field">
             <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
-            <input type="date" formControlName="dateVisite" />
+            <input
+              type="date"
+              formControlName="dateVisite"
+              [min]="dateMin"
+              required
+            />
           </div>
         </div>
         <div>

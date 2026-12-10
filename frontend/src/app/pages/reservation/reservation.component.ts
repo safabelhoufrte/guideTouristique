@@ -30,6 +30,15 @@ export class ReservationComponent implements OnInit {
   soumis = false;
   envoiEnCours = false;
   confirmation: Reservation | null = null;
+  get dateMin(): string {
+    const date = new Date();
+
+    const annee = date.getFullYear();
+    const mois = String(date.getMonth() + 1).padStart(2, '0');
+    const jour = String(date.getDate()).padStart(2, '0');
+
+    return `${annee}-${mois}-${jour}`;
+  }
 
   reduction = 0;
   promoMessage = '';
@@ -93,13 +102,18 @@ export class ReservationComponent implements OnInit {
   chargerGuide() {
     const c = this.circuitChoisi;
     if (!c) return;
+
+    this.guideNom = 'Chargement...';
+
     this.service.getGuide(c.guideId).subscribe({
       next: (g) => {
-        this.guideNom = g.nom;
+        this.guideNom = [g.prenom, g.nom]
+          .filter(Boolean)
+          .join(' ');
         this.cdr.detectChanges();
       },
       error: () => {
-        this.guideNom = '-';
+        this.guideNom = 'Guide indisponible';
         this.cdr.detectChanges();
       },
     });

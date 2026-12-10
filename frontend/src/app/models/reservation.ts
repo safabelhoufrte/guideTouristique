@@ -12,6 +12,7 @@ export interface CircuitResume {
 export interface GuideResume {
   id: number;
   nom: string;
+  prenom?: string;
 }
 
 export interface ReservationRequest {
