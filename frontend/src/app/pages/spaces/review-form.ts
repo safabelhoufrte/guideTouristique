@@ -48,20 +48,26 @@ import { CircuitNames } from '../../services/circuit-names';
     @if (!embedded) {
       <header class="section-header">
         <div>
-          <h2>Racontez votre visite</h2>
-          <p>Votre avis aide les prochains voyageurs à choisir.</p>
+          <h2>{{ editing() ? 'Modifier votre avis' : 'Racontez votre visite' }}</h2>
+          <p>
+            {{
+              editing()
+                ? 'Mettez à jour vos notes et votre commentaire.'
+                : 'Votre avis aide les prochains voyageurs à choisir.'
+            }}
+          </p>
         </div>
       </header>
-    } @else {
+    } @else if (!editing()) {
       <h3 class="panel-heading">Donner mon avis</h3>
     }
-    @if (loading()) {
+    @if (!editing() && loading()) {
       <p class="surface" role="status">Vérification de votre réservation…</p>
     }
     @if (error()) {
       <p class="error" role="alert">{{ error() }}</p>
     }
-    @if (success()) {
+    @if (!editing() && success()) {
       <section class="surface empty">
         <h3>Merci pour votre avis !</h3>
         <p>Votre contribution a bien été enregistrée.</p>
@@ -69,72 +75,95 @@ import { CircuitNames } from '../../services/circuit-names';
           <a class="button primary" routerLink="/espace-touriste/avis">Voir mes avis</a>
         }
       </section>
-    } @else if (eligibility(); as e) {
-      @if (!e.eligible) {
-        <p class="notice">{{ e.raison }}</p>
-        @if (!embedded) {
-          <a class="button secondary" routerLink="/espace-touriste">Retour aux réservations</a>
-        }
-      } @else {
-        <form class="surface" [formGroup]="form" (ngSubmit)="save()">
-          @if (eligibleReservationsList().length > 1) {
-            <div style="margin-bottom: 16px;">
-              <label for="reservation-select">Choisir une réservation</label>
-              <select id="reservation-select" (change)="onSelectReservation($event)">
-                @for (r of eligibleReservationsList(); track r.reservationId) {
-                  <option [value]="r.reservationId" [selected]="r.reservationId === currentId()">
-                    {{ circuits.name(r.circuitId) }} · réservation n° {{ r.reservationId }}
-                  </option>
-                }
-              </select>
-            </div>
-          } @else {
-            <h4 class="sub-heading">
-              {{ circuits.name(e.circuitId) }} · réservation n° {{ e.reservationId }}
-            </h4>
-          }
-          <div class="form-grid" style="margin-top:22px">
-            <div>
-              <label for="note-guide">Votre guide</label>
-              <select id="note-guide" formControlName="noteGuide" aria-label="Note du guide">
-                @for (n of notes; track n) {
-                  <option [ngValue]="n">{{ n }} ★ / 5</option>
-                }
-              </select>
-            </div>
-            <div>
-              <label for="note-circuit">Votre circuit</label>
-              <select id="note-circuit" formControlName="noteCircuit" aria-label="Note du circuit">
-                @for (n of notes; track n) {
-                  <option [ngValue]="n">{{ n }} ★ / 5</option>
-                }
-              </select>
-            </div>
-            <div class="full">
-              <label for="review-comment">Votre commentaire</label>
-              <textarea
-                id="review-comment"
-                formControlName="commentaire"
-                maxlength="2000"
-                placeholder="Qu’avez-vous aimé pendant cette visite ?"
-              ></textarea>
-            </div>
-          </div>
-          @if (submitted() && form.invalid) {
-            <p class="form-errors" role="alert">
-              Ajoutez un commentaire et deux notes entre 1 et 5.
-            </p>
-          }
-          <div class="actions">
-            <button class="btn-publish" type="submit" [disabled]="saving()">
-              {{ saving() ? 'Publication…' : 'Publier' }}
-            </button>
-            @if (!embedded) {
-              <a class="button secondary" routerLink="/espace-touriste">Retour</a>
-            }
-          </div>
-        </form>
+    } @else if (!editing() && eligibility() && !eligibility()!.eligible) {
+      <p class="notice">{{ eligibility()!.raison }}</p>
+      @if (!embedded) {
+        <a class="button secondary" routerLink="/espace-touriste">Retour aux réservations</a>
       }
+    } @else if (editing() || eligibility()?.eligible) {
+      <form class="surface" [formGroup]="form" (ngSubmit)="save()">
+        @if (editing(); as editAvis) {
+          <h4 class="sub-heading">
+            {{ circuits.name(editAvis.circuitId) }} · réservation n° {{ editAvis.reservationId }}
+          </h4>
+        } @else if (eligibleReservationsList().length > 1) {
+          <div style="margin-bottom: 16px;">
+            <label for="reservation-select">Choisir une réservation</label>
+            <select id="reservation-select" (change)="onSelectReservation($event)">
+              @for (r of eligibleReservationsList(); track r.reservationId) {
+                <option [value]="r.reservationId" [selected]="r.reservationId === currentId()">
+                  {{ circuits.name(r.circuitId) }} · réservation n° {{ r.reservationId }}
+                </option>
+              }
+            </select>
+          </div>
+        } @else if (eligibility(); as e) {
+          <h4 class="sub-heading">
+            {{ circuits.name(e.circuitId) }} · réservation n° {{ e.reservationId }}
+          </h4>
+        }
+        <div class="form-grid" style="margin-top:22px">
+          <div>
+            <label [for]="fieldId('note-guide')">Votre guide</label>
+            <select
+              [id]="fieldId('note-guide')"
+              formControlName="noteGuide"
+              aria-label="Note du guide"
+            >
+              @for (n of notes; track n) {
+                <option [ngValue]="n">{{ n }} ★ / 5</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label [for]="fieldId('note-circuit')">Votre circuit</label>
+            <select
+              [id]="fieldId('note-circuit')"
+              formControlName="noteCircuit"
+              aria-label="Note du circuit"
+            >
+              @for (n of notes; track n) {
+                <option [ngValue]="n">{{ n }} ★ / 5</option>
+              }
+            </select>
+          </div>
+          <div class="full">
+            <label [for]="fieldId('review-comment')">Votre commentaire</label>
+            <textarea
+              [id]="fieldId('review-comment')"
+              formControlName="commentaire"
+              maxlength="2000"
+              placeholder="Qu’avez-vous aimé pendant cette visite ?"
+            ></textarea>
+          </div>
+        </div>
+        @if (submitted() && form.invalid) {
+          <p class="form-errors" role="alert">
+            Ajoutez un commentaire et deux notes entre 1 et 5.
+          </p>
+        }
+        <div class="actions">
+          <button class="btn-publish" type="submit" [disabled]="saving()">
+            @if (editing()) {
+              {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+            } @else {
+              {{ saving() ? 'Publication…' : 'Publier' }}
+            }
+          </button>
+          @if (editing()) {
+            <button
+              class="button secondary"
+              type="button"
+              [disabled]="saving()"
+              (click)="cancel()"
+            >
+              Annuler
+            </button>
+          } @else if (!embedded) {
+            <a class="button secondary" routerLink="/espace-touriste">Retour</a>
+          }
+        </div>
+      </form>
     }
   `,
 })
@@ -166,9 +195,27 @@ export class ReviewForm {
     }
   }
 
+  @Input() set editingAvis(avis: Avis | null | undefined) {
+    this.editing.set(avis ?? null);
+    this.error.set('');
+    this.success.set(false);
+    this.submitted.set(false);
+    this.saving.set(false);
+    if (avis) {
+      this.form.patchValue({
+        noteGuide: avis.noteGuide,
+        noteCircuit: avis.noteCircuit,
+        commentaire: avis.commentaire,
+      });
+    }
+  }
+
   @Input() embedded = false;
   @Output() readonly reviewCreated = new EventEmitter<Avis>();
+  @Output() readonly reviewUpdated = new EventEmitter<Avis>();
+  @Output() readonly cancelled = new EventEmitter<void>();
 
+  readonly editing = signal<Avis | null>(null);
   readonly eligibleReservationsList = signal<EligibleReservation[]>([]);
   readonly currentId = signal<number | null>(null);
   readonly notes = [5, 4, 3, 2, 1];
@@ -231,8 +278,36 @@ export class ReviewForm {
       });
   }
 
+  fieldId(base: string): string {
+    const edit = this.editing();
+    return edit ? `${base}-edit-${edit.id}` : base;
+  }
+
+  cancel() {
+    this.error.set('');
+    this.submitted.set(false);
+    this.cancelled.emit();
+  }
+
   save() {
     this.submitted.set(true);
+    const editAvis = this.editing();
+    if (editAvis) {
+      if (this.form.invalid || this.saving()) {
+        return;
+      }
+      const { noteGuide, noteCircuit, commentaire } = this.form.getRawValue();
+      this.saving.set(true);
+      this.error.set('');
+      this.api
+        .updateAvis(editAvis.id, { noteGuide, noteCircuit, commentaire })
+        .pipe(finalize(() => this.saving.set(false)))
+        .subscribe({
+          next: (updated) => this.reviewUpdated.emit(updated),
+          error: (e) => this.error.set(extractAvisError(e)),
+        });
+      return;
+    }
     const resId = this.currentId();
     if (this.form.invalid || this.saving() || !this.eligibility()?.eligible || !resId) {
       return;

@@ -6,6 +6,7 @@ import ma.tourisme.avis.client.ReservationClient.References;
 import ma.tourisme.avis.dto.AvisRequest;
 import ma.tourisme.avis.dto.AvisResponse;
 import ma.tourisme.avis.dto.MoyenneResponse;
+import ma.tourisme.avis.dto.UpdateAvisRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -98,6 +99,28 @@ public class AvisRepository {
         publie,
         id
     ).stream().findFirst();
+  }
+
+  public Optional<AvisResponse> update(long id, String sub, UpdateAvisRequest r) {
+    return jdbc.query(
+        "UPDATE avis SET note_guide = ?, note_circuit = ?, commentaire = ? "
+            + "WHERE id = ? AND user_subject = ? RETURNING *",
+        mapper,
+        r.noteGuide(),
+        r.noteCircuit(),
+        r.commentaire().trim(),
+        id,
+        sub
+    ).stream().findFirst();
+  }
+
+  public boolean existsById(long id) {
+    Integer count = jdbc.queryForObject(
+        "SELECT count(*) FROM avis WHERE id = ?",
+        Integer.class,
+        id
+    );
+    return count != null && count > 0;
   }
 
   public boolean delete(long id) {

@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { getTestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 
 try {
   getTestBed().initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -11,6 +11,7 @@ try {
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { AvisService } from './avis.service';
+import { extractAvisError } from '../models/avis';
 
 describe('AvisService', () => {
   let service: AvisService;
@@ -61,6 +62,38 @@ describe('AvisService', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(payload);
     req.flush({ id: 99, ...payload });
+  });
+
+  it('updates an avis via PUT /api/avis/:id', () => {
+    const payload = { noteGuide: 4, noteCircuit: 5, commentaire: 'Avis mis à jour' };
+    service.updateAvis(42, payload).subscribe();
+    const req = http.expectOne('/api/avis/42');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual(payload);
+    req.flush({ id: 42, reservationId: 12, circuitId: 3, guideId: 7, ...payload });
+  });
+
+  it('extracts JSON message for 403/400/404/409 and falls back cleanly', () => {
+    expect(
+      extractAvisError(
+        new HttpErrorResponse({
+          status: 403,
+          error: { message: 'Cet avis ne vous appartient pas.' },
+        }),
+      ),
+    ).toBe('Cet avis ne vous appartient pas.');
+
+    expect(extractAvisError(new HttpErrorResponse({ status: 403, error: {} }))).toBe(
+      'Vous n’avez pas les permissions nécessaires.',
+    );
+
+    expect(
+      extractAvisError(new HttpErrorResponse({ status: 404, error: { message: 'Avis introuvable.' } })),
+    ).toBe('Avis introuvable.');
+
+    expect(extractAvisError(new HttpErrorResponse({ status: 401 }))).toBe(
+      'Votre session a expiré. Reconnectez-vous.',
+    );
   });
 
   it('patches avis publication state via PATCH /api/avis/:id/publication', () => {

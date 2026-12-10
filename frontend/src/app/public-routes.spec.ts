@@ -16,6 +16,7 @@ describe('Shared public routes without authentication infrastructure', () => {
   afterEach(() => {
     // Circuit titles for the review cards (CircuitNames): answered empty, titles fall back to "Circuit n° X".
     http.match('/api/circuits').forEach((req) => req.flush([]));
+    http.match('/api/guides').forEach((req) => req.flush([]));
     http.verify();
   });
   it('opens the landing page using public APIs without requesting Keycloak configuration', async () => {

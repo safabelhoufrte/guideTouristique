@@ -1,7 +1,14 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
-import { Avis, AvisMoyenne, CreateAvisDto, Eligibility, UserEligibility } from '../models/avis';
+import {
+  Avis,
+  AvisMoyenne,
+  CreateAvisDto,
+  Eligibility,
+  UpdateAvisDto,
+  UserEligibility,
+} from '../models/avis';
 
 @Injectable({ providedIn: 'root' })
 export class AvisService {
@@ -36,6 +43,10 @@ export class AvisService {
 
   createAvis(body: CreateAvisDto) {
     return this.http.post<Avis>('/api/avis', body, { timeout: 10000 });
+  }
+
+  updateAvis(id: number, body: UpdateAvisDto) {
+    return this.http.put<Avis>(`/api/avis/${id}`, body, { timeout: 10000 });
   }
 
   publishAvis(id: number, publie: boolean) {

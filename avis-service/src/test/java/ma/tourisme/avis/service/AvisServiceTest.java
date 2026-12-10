@@ -3,6 +3,8 @@ package ma.tourisme.avis.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -10,6 +12,7 @@ import ma.tourisme.avis.client.ReservationClient;
 import ma.tourisme.avis.dto.AvisRequest;
 import ma.tourisme.avis.dto.AvisResponse;
 import ma.tourisme.avis.dto.MoyenneResponse;
+import ma.tourisme.avis.dto.UpdateAvisRequest;
 import ma.tourisme.avis.repository.AvisRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -421,5 +424,71 @@ class AvisServiceTest {
     assertStatus(400, () -> service.moyenne(null, null, "AUTRE", 5L));
 
     verifyNoInteractions(repo);
+  }
+
+  // ---------- 3.5 Modification ----------
+
+  @Test
+  void testModifierParAuteurReussit() {
+    UpdateAvisRequest r = new UpdateAvisRequest(4, 5, "Commentaire mis à jour");
+    Jwt jwt = jwt("Test Tourist");
+    AvisResponse modifie = new AvisResponse(1L, 25L, 10L, 7L, "Test Tourist", 4, 5,
+        "Commentaire mis à jour", LocalDateTime.of(2026, 11, 7, 10, 0), true);
+    when(repo.update(1L, "sub-1", r)).thenReturn(Optional.of(modifie));
+
+    AvisResponse resultat = service.update(1L, r, jwt);
+
+    assertSame(modifie, resultat);
+    verify(repo).update(1L, "sub-1", r);
+    verify(repo, never()).existsById(anyLong());
+    verifyNoInteractions(reservations);
+  }
+
+  @Test
+  void testModifierAutreUtilisateurRenvoie403() {
+    UpdateAvisRequest r = new UpdateAvisRequest(4, 5, "Modification non autorisée");
+    Jwt jwt = jwt("Other Tourist");
+    when(repo.update(1L, "sub-1", r)).thenReturn(Optional.empty());
+    when(repo.existsById(1L)).thenReturn(true);
+
+    ResponseStatusException ex =
+        assertThrows(ResponseStatusException.class, () -> service.update(1L, r, jwt));
+
+    assertEquals(403, ex.getStatusCode().value());
+    assertEquals("Cet avis ne vous appartient pas.", ex.getReason());
+    verifyNoInteractions(reservations);
+  }
+
+  @Test
+  void testModifierAvisInexistantRenvoie404() {
+    UpdateAvisRequest r = new UpdateAvisRequest(4, 5, "Avis inexistant");
+    Jwt jwt = jwt("Test Tourist");
+    when(repo.update(99L, "sub-1", r)).thenReturn(Optional.empty());
+    when(repo.existsById(99L)).thenReturn(false);
+
+    ResponseStatusException ex =
+        assertThrows(ResponseStatusException.class, () -> service.update(99L, r, jwt));
+
+    assertEquals(404, ex.getStatusCode().value());
+    assertEquals("Avis introuvable.", ex.getReason());
+    verifyNoInteractions(reservations);
+  }
+
+  @Test
+  void testValidationUpdateAvisRequest() {
+    try (var factory = Validation.buildDefaultValidatorFactory()) {
+      Validator validator = factory.getValidator();
+
+      assertTrue(validator.validate(new UpdateAvisRequest(1, 5, "Très bien")).isEmpty());
+      assertFalse(validator.validate(new UpdateAvisRequest(0, 5, "Très bien")).isEmpty());
+      assertFalse(validator.validate(new UpdateAvisRequest(6, 5, "Très bien")).isEmpty());
+      assertFalse(validator.validate(new UpdateAvisRequest(null, 5, "Très bien")).isEmpty());
+      assertFalse(validator.validate(new UpdateAvisRequest(5, 0, "Très bien")).isEmpty());
+      assertFalse(validator.validate(new UpdateAvisRequest(5, 6, "Très bien")).isEmpty());
+      assertFalse(validator.validate(new UpdateAvisRequest(5, null, "Très bien")).isEmpty());
+      assertFalse(validator.validate(new UpdateAvisRequest(5, 5, "")).isEmpty());
+      assertFalse(validator.validate(new UpdateAvisRequest(5, 5, "   ")).isEmpty());
+      assertFalse(validator.validate(new UpdateAvisRequest(5, 5, "a".repeat(2001))).isEmpty());
+    }
   }
 }

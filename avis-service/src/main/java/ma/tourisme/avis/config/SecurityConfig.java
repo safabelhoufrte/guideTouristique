@@ -203,6 +203,12 @@ public class SecurityConfig {
                                 "/api/avis"
                         ).hasRole("USER")
 
+                        // Seul un USER peut modifier son propre avis.
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/api/avis/*"
+                        ).hasRole("USER")
+
                         // Seul un ADMIN peut modifier la publication d'un avis.
                         .requestMatchers(
                                 HttpMethod.PATCH,
